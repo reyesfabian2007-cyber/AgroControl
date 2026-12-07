@@ -158,14 +158,14 @@ Agregado después del MVP: mapa y clima, costos y finanzas, maquinaria, personal
 ## 10. Base de datos
 El backend (`backend/`) usa Spring Boot + Spring Data JPA + Flyway sobre PostgreSQL.
 
-1. Crea una base de datos local vacía llamada `agrocontrol` en PostgreSQL (Flyway crea el esquema `agrocontrol` y sus tablas al arrancar, con las migraciones V1 a V28; ver [`database/README.md`](database/README.md)). Con Docker también sirve `docker compose up -d`, que levanta Postgres 17 en el puerto 5433.
+1. Crea una base de datos local vacía llamada `agrocontrol` en PostgreSQL (Flyway crea el esquema `agrocontrol` y sus tablas al arrancar, con las migraciones V1 a V29; ver [`database/README.md`](database/README.md)). Con Docker también sirve `docker compose up -d`, que levanta Postgres 17 en el puerto 5433.
 2. Configura las credenciales por variables de entorno (opcional, ya tienen valores por defecto para desarrollo local):
    - `AGROCONTROL_DB_URL` (por defecto `jdbc:postgresql://localhost:5432/agrocontrol`)
    - `AGROCONTROL_DB_USER` (por defecto `postgres`)
    - `AGROCONTROL_DB_PASSWORD` (por defecto `postgres`)
 3. Ejecuta la clase `com.agrocontrol.AgroControlApplication` (no `Main`, que sigue siendo solo una demo en memoria sin base de datos). Al iniciar, Flyway aplica la migración y la app imprime cuántos roles hay en la base de datos, confirmando la conexión.
 
-Las migraciones que ejecuta Flyway viven en `backend/src/main/resources/db/migration/` y son la única fuente de verdad; `database/esquema_actual.sql` es la foto completa del esquema resultante (V1 a V28) para consultarlo de un vistazo.
+Las migraciones que ejecuta Flyway viven en `backend/src/main/resources/db/migration/` y son la única fuente de verdad; `database/esquema_actual.sql` es la foto completa del esquema resultante (V1 a V29) para consultarlo de un vistazo.
 
 **Cambio del 02/12/2026:** la columna `version` de predio y parcela pasó de `V14` a `V28`. Una base que aplicó la `V14` anterior (rama `feat/movil-final`) no arranca con esta versión: hay que crearla de nuevo (`docker compose down -v` **borra los datos**; antes, sacar un respaldo). Una base que solo tenía hasta V13 se actualiza sola.
 

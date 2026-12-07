@@ -13,7 +13,8 @@ let entradas: EntradaRegistro[] = [];
 // JWT = tres bloques base64url separados por puntos; el primero siempre empieza con "eyJ" ({"alg"...).
 const JWT = /eyJ[\w-]+\.[\w-]+\.[\w-]*/g;
 const BEARER = /(Bearer\s+)[^\s"',;]+/gi;
-const CLAVE_VALOR = /("?(?:token|password|contrasena|contraseña|authorization)"?\s*[:=]\s*"?)[^\s"',;}]+/gi;
+// \w*token\w* cubre también tokenRenovacion: no es un JWT (es opaco), así que la regla JWT no lo atraparía.
+const CLAVE_VALOR = /("?(?:\w*token\w*|password|contrasena|contraseña|authorization)"?\s*[:=]\s*"?)[^\s"',;}]+/gi;
 
 export function redactar(texto: string): string {
   return texto.replace(JWT, "[TOKEN OCULTO]").replace(BEARER, "$1[TOKEN OCULTO]").replace(CLAVE_VALOR, "$1[OCULTO]");

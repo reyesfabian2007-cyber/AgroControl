@@ -58,17 +58,19 @@ Medidas activas para no exponer el token:
 3. Los tests usan un JWT de prueba armado en el propio test; no hay tokens reales en el repo.
 4. `.gitignore` excluye `.jks`, `.p12`, `.key`, `.pem` y `.env*.local`.
 
-`usesCleartextTraffic`: se mantiene porque el backend de clase usa `http://` en la red local. En producción se usa HTTPS y se desactiva.
+`usesCleartextTraffic`: se mantiene porque el backend de clase usa `http://` en la red local. Para producción, compilar con `AGRO_SOLO_HTTPS=1` lo desactiva (`app.config.js`; el perfil `production` de EAS ya lo trae) y el servidor sirve https con Caddy. El token de renovación tampoco aparece nunca en los logs (`redactar` cubre `tokenRenovacion`).
 
 ## 21 · Sesión vencida (mínimo 5)
 
-- No hay refresh token: el backend no lo emite. Es una decisión declarada.
-- **Mejora**: `src/security/jwt.ts` lee el `exp` del token (sin verificar la firma: eso lo hace el servidor).
-  - Al abrir la app con un token vencido, no se entra.
-  - Con la app abierta, un temporizador cierra la sesión al llegar el `exp`.
+- **Token de renovación** (backend `V29`, `RenovacionService`): el login de la app entrega un JWT de 8 h y un token opaco de 30 días. El servidor guarda solo su hash.
+- `src/security/jwt.ts` lee el `exp` del JWT (sin verificar la firma: eso lo hace el servidor) con 30 s de margen:
+  - Con la app abierta, un temporizador pide un JWT nuevo al llegar el `exp`.
   - Al volver del segundo plano (`AppState`) se vuelve a comprobar.
-  - Margen de 30 s por diferencia de relojes.
-- 401 del servidor → `expirar()`: borra el token, avisa y `remoto/_layout` redirige al login. Los cambios offline **no** se borran: siguen para el mismo usuario.
+  - Al abrir la app con el JWT vencido se entra igual y se renueva; sin señal, se sigue trabajando con lo guardado.
+- 401 del servidor → `renovarUnaVez()` en `apiClient.ts`: una sola renovación aunque fallen varios pedidos a la vez, y se reintenta el pedido.
+- **Rotación y robo**: cada token de renovación sirve una vez. Si llega uno ya usado, el servidor revoca toda la familia.
+- Solo si el servidor **rechaza** la renovación → `expirar()`: borra la sesión, avisa y `remoto/_layout` redirige al login. Los cambios offline **no** se borran: siguen para el mismo usuario.
+- Cambiar la contraseña o el rol invalida los tokens de renovación (`token_version`). Pruebas: `tests/renovacion.test.ts` (app) y `RenovacionServiceTest` + `RenovacionPostgresTest` (backend).
 
 ## 06 · Adaptación de pantalla
 

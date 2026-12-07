@@ -1,4 +1,4 @@
--- Esquema COMPLETO que usa la aplicación (resultado de aplicar las migraciones Flyway V1 a V28).
+-- Esquema COMPLETO que usa la aplicación (resultado de aplicar las migraciones Flyway V1 a V29).
 -- Generado con: pg_dump --schema-only --no-owner --no-privileges -n agrocontrol
 -- Solo referencia: el backend no lo ejecuta. Si cambia una migración, regenerarlo.
 
@@ -6,6 +6,7 @@
 -- PostgreSQL database dump
 --
 
+\restrict 0KLsqLyFuSOJDpn6ID7XM5ILs2AceJVTZP9W0BWiTrln4uyL7oozrfMqQJbm54T
 
 -- Dumped from database version 17.11 (Debian 17.11-1.pgdg13+2)
 -- Dumped by pg_dump version 17.11 (Debian 17.11-1.pgdg13+2)
@@ -1365,6 +1366,43 @@ CREATE TABLE agrocontrol.tipo_cambio (
 
 
 --
+-- Name: token_renovacion; Type: TABLE; Schema: agrocontrol; Owner: -
+--
+
+CREATE TABLE agrocontrol.token_renovacion (
+    id_token bigint NOT NULL,
+    hash character(64) NOT NULL,
+    familia uuid NOT NULL,
+    id_usuario integer NOT NULL,
+    version_token integer NOT NULL,
+    creado_en timestamp without time zone DEFAULT now() NOT NULL,
+    vence_en timestamp without time zone NOT NULL,
+    usado_en timestamp without time zone,
+    revocado_en timestamp without time zone,
+    id_empresa integer NOT NULL
+);
+
+
+--
+-- Name: token_renovacion_id_token_seq; Type: SEQUENCE; Schema: agrocontrol; Owner: -
+--
+
+CREATE SEQUENCE agrocontrol.token_renovacion_id_token_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: token_renovacion_id_token_seq; Type: SEQUENCE OWNED BY; Schema: agrocontrol; Owner: -
+--
+
+ALTER SEQUENCE agrocontrol.token_renovacion_id_token_seq OWNED BY agrocontrol.token_renovacion.id_token;
+
+
+--
 -- Name: trabajador; Type: TABLE; Schema: agrocontrol; Owner: -
 --
 
@@ -1723,6 +1761,13 @@ ALTER TABLE ONLY agrocontrol.rol ALTER COLUMN id_rol SET DEFAULT nextval('agroco
 --
 
 ALTER TABLE ONLY agrocontrol.servicio_contratista ALTER COLUMN id_servicio SET DEFAULT nextval('agrocontrol.servicio_contratista_id_servicio_seq'::regclass);
+
+
+--
+-- Name: token_renovacion id_token; Type: DEFAULT; Schema: agrocontrol; Owner: -
+--
+
+ALTER TABLE ONLY agrocontrol.token_renovacion ALTER COLUMN id_token SET DEFAULT nextval('agrocontrol.token_renovacion_id_token_seq'::regclass);
 
 
 --
@@ -2095,6 +2140,22 @@ ALTER TABLE ONLY agrocontrol.suscripcion_push
 
 ALTER TABLE ONLY agrocontrol.tipo_cambio
     ADD CONSTRAINT tipo_cambio_pkey PRIMARY KEY (id_empresa, fecha);
+
+
+--
+-- Name: token_renovacion token_renovacion_hash_key; Type: CONSTRAINT; Schema: agrocontrol; Owner: -
+--
+
+ALTER TABLE ONLY agrocontrol.token_renovacion
+    ADD CONSTRAINT token_renovacion_hash_key UNIQUE (hash);
+
+
+--
+-- Name: token_renovacion token_renovacion_pkey; Type: CONSTRAINT; Schema: agrocontrol; Owner: -
+--
+
+ALTER TABLE ONLY agrocontrol.token_renovacion
+    ADD CONSTRAINT token_renovacion_pkey PRIMARY KEY (id_token);
 
 
 --
@@ -2493,6 +2554,20 @@ CREATE INDEX idx_servicio_contratista_empresa ON agrocontrol.servicio_contratist
 --
 
 CREATE INDEX idx_tipo_cambio_empresa ON agrocontrol.tipo_cambio USING btree (id_empresa);
+
+
+--
+-- Name: idx_token_renovacion_familia; Type: INDEX; Schema: agrocontrol; Owner: -
+--
+
+CREATE INDEX idx_token_renovacion_familia ON agrocontrol.token_renovacion USING btree (familia);
+
+
+--
+-- Name: idx_token_renovacion_usuario; Type: INDEX; Schema: agrocontrol; Owner: -
+--
+
+CREATE INDEX idx_token_renovacion_usuario ON agrocontrol.token_renovacion USING btree (id_usuario);
 
 
 --
@@ -3742,6 +3817,22 @@ ALTER TABLE ONLY agrocontrol.tipo_cambio
 
 
 --
+-- Name: token_renovacion token_renovacion_id_empresa_fkey; Type: FK CONSTRAINT; Schema: agrocontrol; Owner: -
+--
+
+ALTER TABLE ONLY agrocontrol.token_renovacion
+    ADD CONSTRAINT token_renovacion_id_empresa_fkey FOREIGN KEY (id_empresa) REFERENCES agrocontrol.empresa(id_empresa);
+
+
+--
+-- Name: token_renovacion token_renovacion_id_usuario_fkey; Type: FK CONSTRAINT; Schema: agrocontrol; Owner: -
+--
+
+ALTER TABLE ONLY agrocontrol.token_renovacion
+    ADD CONSTRAINT token_renovacion_id_usuario_fkey FOREIGN KEY (id_usuario) REFERENCES agrocontrol.usuario(id_usuario) ON DELETE CASCADE;
+
+
+--
 -- Name: trabajador trabajador_id_empresa_fkey; Type: FK CONSTRAINT; Schema: agrocontrol; Owner: -
 --
 
@@ -4239,6 +4330,13 @@ CREATE POLICY por_empresa ON agrocontrol.tipo_cambio TO agrocontrol_app USING ((
 
 
 --
+-- Name: token_renovacion por_empresa; Type: POLICY; Schema: agrocontrol; Owner: -
+--
+
+CREATE POLICY por_empresa ON agrocontrol.token_renovacion TO agrocontrol_app USING ((id_empresa = agrocontrol.empresa_actual())) WITH CHECK ((id_empresa = agrocontrol.empresa_actual()));
+
+
+--
 -- Name: trabajador por_empresa; Type: POLICY; Schema: agrocontrol; Owner: -
 --
 
@@ -4323,6 +4421,12 @@ ALTER TABLE agrocontrol.suscripcion_push ENABLE ROW LEVEL SECURITY;
 ALTER TABLE agrocontrol.tipo_cambio ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: token_renovacion; Type: ROW SECURITY; Schema: agrocontrol; Owner: -
+--
+
+ALTER TABLE agrocontrol.token_renovacion ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: trabajador; Type: ROW SECURITY; Schema: agrocontrol; Owner: -
 --
 
@@ -4356,4 +4460,5 @@ ALTER TABLE agrocontrol.venta_grano ENABLE ROW LEVEL SECURITY;
 -- PostgreSQL database dump complete
 --
 
+\unrestrict 0KLsqLyFuSOJDpn6ID7XM5ILs2AceJVTZP9W0BWiTrln4uyL7oozrfMqQJbm54T
 

@@ -1,10 +1,12 @@
 import * as SecureStore from "expo-secure-store";
 
-// Cifrado con el Keystore de Android. Se guarda el token, nunca la contraseña.
+// Cifrado con el Keystore de Android. Se guardan los tokens, nunca la contraseña.
 const CLAVE = "agrocontrol_sesion";
 const CLAVE_USUARIO = "agrocontrol_ultimo_usuario";
 
-export type Sesion = Readonly<{ token: string; usuarioId: number; nombreCompleto: string; rol: string; url: string }>;
+// tokenRenovacion: token largo y opaco del servidor (V29) para pedir un JWT nuevo sin la contraseña.
+// También va cifrado en el Keystore. Sesiones guardadas por versiones anteriores no lo tienen.
+export type Sesion = Readonly<{ token: string; usuarioId: number; nombreCompleto: string; rol: string; url: string; tokenRenovacion?: string }>;
 
 export const sesionStorage = {
   async leer(): Promise<Sesion | null> {

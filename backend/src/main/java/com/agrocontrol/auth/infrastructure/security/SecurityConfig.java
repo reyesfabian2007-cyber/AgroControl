@@ -67,7 +67,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/visita", "/api/registro").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/visita", "/api/auth/renovar", "/api/auth/salir", "/api/registro").permitAll()
                         // Operador: protegido por su propia clave (X-Operador-Token), no por usuario
                         .requestMatchers("/api/operador/**").permitAll()
                         .requestMatchers("/api/health/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()

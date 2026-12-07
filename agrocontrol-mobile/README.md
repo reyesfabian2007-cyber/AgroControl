@@ -57,7 +57,8 @@ Con la app instalada y el backend encendido: `maestro test .maestro` (o `npm run
 ## Obtener la APK
 
 - **GitHub Actions**: pestaña *Actions* → **APK Android** → *Run workflow*. Al terminar, la APK queda en *Artifacts* (`apk-agrocontrol`) junto con su SHA-256. Con una etiqueta `movil-v1.0.0` también se publica en *Releases*.
-- El flujo corre `tsc`, `expo lint` y `vitest` antes de compilar: si algo falla, no se genera la APK.
+- El flujo corre `tsc`, `expo lint`, `vitest` y `jest` antes de compilar: si algo falla, no se genera la APK.
+- Con los secretos de firma configurados (ver **Producción**), la APK sale firmada con la clave propia de AgroControl; sin ellos, con la de depuración y un aviso en el resumen del flujo.
 - La APK no se guarda dentro del repositorio: es un binario que se regenera desde el código. Git no es un almacén de compilados.
 
 ## Compilar la APK en la PC (sin EAS)
@@ -70,16 +71,15 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk NODE_ENV=production ./gradlew assembleRel
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-La APK abre sin Metro ni Expo Go. Va firmada con la clave de depuración: sirve para la defensa, no para Play Store.
-`usesCleartextTraffic` está activado porque el backend de clase usa `http://`; en producción corresponde HTTPS.
-En la nube: `eas build -p android --profile preview` (APK) o `production` (AAB).
+La APK abre sin Metro ni Expo Go. Sin las variables `AGRO_KEYSTORE*` va firmada con la clave de depuración: sirve para la defensa, no para Play Store.
+En la nube: `eas build -p android --profile preview` (APK) o `production` (AAB, solo https).
 
 ## Conectar con el backend
 
 - Emulador: `http://10.0.2.2:8080` (valor por defecto).
 - Teléfono real: `http://<IP-de-la-PC>:8080`, escrito en el login, con ambos en la misma red.
 - Por cable USB, sin abrir el backend a la red: `adb reverse tcp:8080 tcp:8080` y en el login `http://localhost:8080`.
-- El backend necesita la migración `V28` (columna `version` de predio y parcela).
+- El backend necesita las migraciones `V28` (columna `version` de predio y parcela) y `V29` (tokens de renovación).
 
 Solo el rol ADMINISTRADOR modifica predios y parcelas: la app oculta los botones, pero quien lo impide es Spring Security.
 
@@ -96,9 +96,42 @@ Solo el rol ADMINISTRADOR modifica predios y parcelas: la app oculta los botones
 - La pantalla **Sin conexión** muestra todo lo que está en cola, con sus errores, y permite descartarlo.
 - Parcelas (alta y edición) siguen necesitando conexión.
 
+## Sesión: JWT + token de renovación
+
+- El login de la app pide `renovable: true` y el backend (migración `V29`) entrega, además del JWT de 8 h, un **token de renovación** de 30 días. Los dos se guardan cifrados en el Keystore (SecureStore).
+- Cuando el JWT vence (temporizador, al volver a la app o con un 401), la app pide uno nuevo a `/api/auth/renovar` **sin la contraseña** y reintenta el pedido. El usuario no lo nota.
+- **Rotación**: cada token de renovación sirve una sola vez y el servidor entrega otro. Si llega uno ya usado (alguien lo copió), el servidor revoca toda la familia y hay que volver a entrar.
+- Aunque lleguen varios 401 a la vez, la app hace **una sola** renovación (`renovarUnaVez` en `apiClient.ts`): dos con el mismo token parecerían un robo.
+- Sin señal, la sesión **no** se cierra: se puede abrir la app en el campo con el JWT vencido y trabajar con lo guardado; se renueva al volver la red.
+- Cambiar la contraseña o el rol, o desactivar al usuario, invalida los tokens de renovación (`token_version`). **Cerrar sesión** avisa a `/api/auth/salir`.
+- El servidor guarda solo el hash SHA-256 del token, nunca el valor. Los logs de la app lo ocultan (`redactar`).
+- Quien valida todo es siempre el servidor; la app solo lee el `exp` del JWT para adelantarse.
+
+## Producción: https y firma propia
+
+**https.** El servidor de producción ya sirve https con Caddy (`compose.prod.yaml` y `despliegue/README.md`). Para que la app **rechace** `http://`, se compila con `AGRO_SOLO_HTTPS=1` (`app.config.js` pone `usesCleartextTraffic: false`):
+- EAS: el perfil `production` ya lo trae.
+- GitHub Actions: variable del repositorio `AGRO_SOLO_HTTPS` = `1` (*Settings → Secrets and variables → Actions → Variables*).
+- Sin esa variable se sigue permitiendo `http://`, que es lo que usa el backend de clase en la red local.
+
+**Clave de firma.** Se crea una sola vez y se guarda fuera del repositorio (`.gitignore` excluye `*.jks`). Si se pierde, no se pueden publicar actualizaciones de la misma app:
+```bash
+keytool -genkeypair -v -keystore agrocontrol.jks -alias agrocontrol -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 agrocontrol.jks > agrocontrol.jks.b64      # en Windows: certutil -encode agrocontrol.jks agrocontrol.jks.b64
+```
+En GitHub, *Settings → Secrets and variables → Actions → Secrets*:
+
+| Secreto | Valor |
+|---|---|
+| `AGRO_KEYSTORE_BASE64` | contenido de `agrocontrol.jks.b64` (con `certutil`, sin las líneas `-----BEGIN/END`) |
+| `AGRO_KEYSTORE_PASSWORD` | contraseña del almacén |
+| `AGRO_KEY_ALIAS` | `agrocontrol` |
+| `AGRO_KEY_PASSWORD` | contraseña de la clave |
+
+`plugins/firma-release.js` escribe la firma en `android/app/build.gradle` al generarlo, leyendo esas variables. En la PC se usan igual: `AGRO_KEYSTORE=/ruta/agrocontrol.jks AGRO_KEYSTORE_PASSWORD=… AGRO_KEY_ALIAS=agrocontrol AGRO_KEY_PASSWORD=… ./gradlew assembleRelease`. El flujo de GitHub muestra la huella del certificado de cada APK.
+
 ## Límites conocidos
 
-- No hay refresh token porque el backend no lo emite. La app lee el `exp` del JWT para cerrar la sesión a tiempo y avisar (también al volver del segundo plano). Quien valida el token es siempre el servidor (401).
 - Las cinco pantallas principales son pestañas de expo-router (`src/app/remoto/(tabs)/`): cada una conserva su estado al cambiar. En tablet el contenido se centra con un ancho máximo de 640 px.
 - La app está fija en vertical (`orientation: portrait`): es de uso en campo, con una mano. El texto respeta el tamaño de letra del sistema; solo la barra inferior (1,3×) y el título grande (1,5×) tienen tope para no desbordarse.
-- `usesCleartextTraffic` está activo porque el backend de clase usa `http://` en la red local. En producción corresponde HTTPS y desactivarlo.
+- Por defecto `usesCleartextTraffic` está activo porque el backend de clase usa `http://` en la red local; para producción ver **Producción: https y firma propia**.

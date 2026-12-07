@@ -84,7 +84,7 @@ class PersistenciaPostgresTest {
         assertThat(parcelaRepository.listarTodas()).isNotEmpty();
         BigDecimal version = jdbc.queryForObject(
                 "SELECT max(version::numeric) FROM flyway_schema_history WHERE success", BigDecimal.class);
-        assertThat(version).isEqualByComparingTo("28");
+        assertThat(version).isEqualByComparingTo("29");
     }
 
     @Test

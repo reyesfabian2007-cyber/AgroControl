@@ -21,6 +21,13 @@ describe("Pregunta 20 · los tokens no llegan a los registros", () => {
     expect(texto).toContain("[TOKEN OCULTO]");
   });
 
+  it("oculta el token de renovación aunque no tenga forma de JWT", () => {
+    const opaco = "q9Zr2xV_8kLmN3pQ-7sTuW1yA4bC6dE0fGhIjKlMnOp";
+    const texto = redactar(`{"token":"x","tokenRenovacion":"${opaco}","rol":"OPERARIO"}`);
+    expect(texto).not.toContain(opaco);
+    expect(texto).toContain("OPERARIO"); // lo demás se conserva
+  });
+
   it("registrarError guarda el mensaje ya redactado y como máximo 20 entradas", () => {
     const jwt = tokenQueVence(2_000_000_000);
     for (let i = 0; i < 25; i++) registrarError("prueba", new Error(`respuesta con ${jwt}`));

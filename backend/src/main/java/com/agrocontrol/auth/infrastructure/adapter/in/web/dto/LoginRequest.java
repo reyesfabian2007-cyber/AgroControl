@@ -10,6 +10,12 @@ public record LoginRequest(
         String password,
 
         // Solo si el usuario activó el doble factor
-        String codigo
+        String codigo,
+
+        // true = la app móvil pide además un token de renovación (la web no lo usa)
+        Boolean renovable
 ) {
+    public boolean quiereRenovacion() {
+        return Boolean.TRUE.equals(renovable);
+    }
 }

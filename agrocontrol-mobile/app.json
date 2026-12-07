@@ -58,7 +58,8 @@
             "node_modules/@expo-google-fonts/nunito-sans/700Bold/NunitoSans_700Bold.ttf"
           ]
         }
-      ]
+      ],
+      "./plugins/firma-release"
     ],
     "scheme": "agrocontrol",
     "experiments": {

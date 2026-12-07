@@ -40,6 +40,8 @@ class EstadoCuentaFilterTest {
     private com.agrocontrol.auth.dosfactores.DobleFactorService dobleFactorService;
     @MockBean
     private AuthService authService;
+    @MockBean
+    private com.agrocontrol.auth.application.RenovacionService renovacionService;
 
     // Lo pide el CommandLineRunner de AgroControlApplication, que también se carga en este slice.
     @MockBean

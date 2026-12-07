@@ -9,7 +9,7 @@ const alExpirar = vi.fn();
 
 beforeEach(() => {
   alExpirar.mockClear();
-  configurarConexion({ url: "http://prueba", token: "abc", alExpirar });
+  configurarConexion({ url: "http://prueba", token: "abc", alExpirar, renovar: async () => "rechazada" });
 });
 afterEach(() => vi.unstubAllGlobals());
 
