@@ -1,0 +1,24 @@
+# Subflujo: abre la app limpia e inicia sesión. Usuarios de prueba del README (base de demostración).
+appId: bo.edu.upsa.agrocontrol
+env:
+  SERVIDOR: http://10.0.2.2:8080
+  EMAIL: jefe@agrocontrol.com
+  PASSWORD: agro123
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: login-servidor
+- eraseText
+- inputText: ${SERVIDOR}
+- tapOn:
+    id: login-correo
+- inputText: ${EMAIL}
+- tapOn:
+    id: login-password
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Entrar"
+- extendedWaitUntil:
+    visible: "Hola, .*"
+    timeout: 15000

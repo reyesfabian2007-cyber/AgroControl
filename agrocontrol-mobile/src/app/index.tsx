@@ -1,13 +1,20 @@
-import { Link, useRouter } from "expo-router";
+import { Link, Redirect, useRouter } from "expo-router";
 import { LandPlot, Sprout } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { MetricCard } from "../components/MetricCard";
 import { Boton, Hero, Pantalla, TarjetaMenu, estilos } from "../components/ui";
 import { useResumenAgro } from "../hooks/useResumenAgro";
+import { MODO_PRACTICA } from "../infra/http/config";
 import { useAuth } from "../state/AuthContext";
 import { FUENTE, PALETTE } from "../theme/palette";
 
 export default function Inicio() {
+  // Sin zona de práctica, la app abre directo en el sistema real (que manda al login si no hay sesión).
+  if (!MODO_PRACTICA) return <Redirect href="/remoto" />;
+  return <InicioPractica />;
+}
+
+function InicioPractica() {
   const router = useRouter();
   const { sesion } = useAuth();
   const resumen = useResumenAgro();

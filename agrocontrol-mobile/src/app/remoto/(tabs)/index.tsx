@@ -1,12 +1,12 @@
 import { useRouter, type Href } from "expo-router";
 import { ChartPie, CloudSun, LandPlot, LogOut, Map, Package, ClipboardList, Sprout, Tractor, TriangleAlert, Users, Wallet, WifiOff, type LucideIcon } from "lucide-react-native";
 import { Alert, Text, View } from "react-native";
-import { Boton, Hero, Pantalla, TarjetaMenu, estilos } from "../../components/ui";
-import { puedeVer, type Modulo } from "../../domain/gestion";
-import { registrarError } from "../../infra/log/registro";
-import { contarPendientes } from "../../offline/cache";
-import { useAuth } from "../../state/AuthContext";
-import { PALETTE } from "../../theme/palette";
+import { Boton, Hero, Pantalla, TarjetaMenu, estilos } from "../../../components/ui";
+import { puedeVer, type Modulo } from "../../../domain/gestion";
+import { registrarError } from "../../../infra/log/registro";
+import { contarPendientes } from "../../../offline/cache";
+import { useAuth } from "../../../state/AuthContext";
+import { PALETTE } from "../../../theme/palette";
 
 type Entrada = { titulo: string; detalle: string; ruta: string; icono: LucideIcon; modulo?: Modulo };
 const GRUPOS: { nombre: string; color: string; entradas: Entrada[] }[] = [

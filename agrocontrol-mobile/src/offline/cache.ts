@@ -5,6 +5,8 @@ import { conJson, pedir } from "../infra/http/apiClient";
 import { ApiError, mensajeDe } from "../infra/http/errores";
 import { prediosApi } from "../infra/http/prediosApi";
 import type { Predio } from "../models/agro";
+import { borrarColaCampo, contarColaCampo, ejecutarColaCampo } from "./colaCampo";
+import { base } from "./db";
 import { bajaEnConflicto, bajaYaAplicada, conReintentos, detieneLaRonda, nuevaClave } from "./politicaSync";
 
 // Tablas, cada una con un significado distinto:
@@ -27,33 +29,6 @@ export type PredioLocal = Predio & {
   intentos: number; // rondas de sincronización que fallaron para este cambio
   ultimoError: string | null;
 };
-
-let abierta: Promise<SQLite.SQLiteDatabase> | null = null;
-
-async function abrir(): Promise<SQLite.SQLiteDatabase> {
-  const db = await SQLite.openDatabaseAsync("agrocontrol.db");
-  const columnas = `(id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, ubicacion TEXT NOT NULL,
-    area_ha REAL NOT NULL, activo INTEGER NOT NULL, version INTEGER NOT NULL)`;
-  // CREATE IF NOT EXISTS: una instalación anterior conserva sus tablas y datos; solo se agregan las nuevas.
-  await db.execAsync(`
-    CREATE TABLE IF NOT EXISTS predio_cache ${columnas};
-    CREATE TABLE IF NOT EXISTS predio_pendiente ${columnas};
-    CREATE TABLE IF NOT EXISTS predio_alta (local_id INTEGER PRIMARY KEY AUTOINCREMENT, clave TEXT NOT NULL UNIQUE,
-      nombre TEXT NOT NULL, ubicacion TEXT NOT NULL, area_ha REAL NOT NULL, activo INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS predio_baja (id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, version INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS sync_estado (operacion TEXT NOT NULL, ref TEXT NOT NULL, clave TEXT NOT NULL,
-      intentos INTEGER NOT NULL DEFAULT 0, ultimo_error TEXT, PRIMARY KEY (operacion, ref));
-  `);
-  return db;
-}
-
-function base(): Promise<SQLite.SQLiteDatabase> {
-  abierta ??= abrir().catch((e) => {
-    abierta = null; // si falló al abrir, el próximo intento vuelve a probar
-    throw e;
-  });
-  return abierta;
-}
 
 // Los valores siempre van con ? (parámetros), nunca pegados al texto del SQL.
 const INSERTAR = (tabla: string) =>
@@ -177,7 +152,8 @@ export async function descartarPendiente(id: number): Promise<void> {
   });
 }
 
-export type ResultadoSync = { correctos: number; fallidos: string[] };
+// cortada = la ronda se detuvo (sin red o sin sesión): lo que faltaba queda para la próxima.
+export type ResultadoSync = { correctos: number; fallidos: string[]; cortada?: boolean };
 
 const conClave = (metodo: "POST" | "PUT", cuerpo: unknown, clave: string): RequestInit => {
   const base = conJson(metodo, cuerpo);
@@ -207,10 +183,18 @@ let enCurso: Promise<ResultadoSync> | null = null;
 // Una sola sincronización a la vez: si la dispara la reconexión automática y el usuario pulsa el botón,
 // ambos reciben el mismo resultado en vez de mandar dos veces los mismos cambios.
 export function sincronizar(): Promise<ResultadoSync> {
-  enCurso ??= ejecutarCola().finally(() => {
+  enCurso ??= ejecutarTodo().finally(() => {
     enCurso = null;
   });
   return enCurso;
+}
+
+// Primero los predios y después lo del campo (labores, incidencias, fotos). Si la red se cae a mitad, no se sigue.
+async function ejecutarTodo(): Promise<ResultadoSync> {
+  const predios = await ejecutarCola();
+  if (predios.cortada) return predios;
+  const campo = await ejecutarColaCampo();
+  return { correctos: predios.correctos + campo.correctos, fallidos: [...predios.fallidos, ...campo.fallidos], cortada: campo.cortada };
 }
 
 // Orden: ediciones, altas, bajas. Cada envío se reintenta hasta 3 veces con espera creciente si el fallo es
@@ -286,7 +270,10 @@ async function ejecutarCola(): Promise<ResultadoSync> {
     } catch (e) {
       await anotarFallo(db, tarea.operacion, tarea.ref, e);
       resultado.fallidos.push(`${tarea.nombre}: ${mensajeDe(e)}`);
-      if (detieneLaRonda(e)) break; // sin red o sin sesión no tiene sentido seguir con los demás
+      if (detieneLaRonda(e)) {
+        resultado.cortada = true;
+        break; // sin red o sin sesión no tiene sentido seguir con los demás
+      }
     }
   }
   return resultado;
@@ -296,11 +283,12 @@ export async function contarPendientes(): Promise<number> {
   const fila = await (await base()).getFirstAsync<{ total: number }>(
     `SELECT (SELECT COUNT(*) FROM predio_pendiente) + (SELECT COUNT(*) FROM predio_alta) + (SELECT COUNT(*) FROM predio_baja) AS total`,
   );
-  return fila?.total ?? 0;
+  return (fila?.total ?? 0) + (await contarColaCampo());
 }
 
 export async function borrarDatosLocales(): Promise<void> {
   await (await base()).execAsync(
     "DELETE FROM predio_cache; DELETE FROM predio_pendiente; DELETE FROM predio_alta; DELETE FROM predio_baja; DELETE FROM sync_estado;",
   );
+  await borrarColaCampo();
 }

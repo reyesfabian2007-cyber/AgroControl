@@ -1,6 +1,6 @@
 import type { Labor } from "../../models/agro";
 import type { Contratista, FilaComparativo, Insumo, Mapa, Maquina, PorPagar, Pronostico, Trabajador } from "../../models/gestion";
-import { conJson, pedir } from "./apiClient";
+import { pedir } from "./apiClient";
 import { ApiError } from "./errores";
 
 export const gestionApi = {
@@ -12,8 +12,6 @@ export const gestionApi = {
   porPagar: () => pedir<PorPagar>("/api/finanzas/por-pagar"),
   comparativo: () => pedir<FilaComparativo[]>("/api/finanzas/comparativo"),
   labores: () => pedir<(Labor & { parcelaId: number })[]>("/api/labores"),
-  iniciarLabor: (id: number) => pedir<Labor>(`/api/labores/${id}/iniciar`, { method: "POST" }),
-  ejecutarLabor: (id: number, fechaEjecucion: string) => pedir<Labor>(`/api/labores/${id}/ejecutar`, conJson("POST", { fechaEjecucion })),
 };
 
 // Servicio externo: no pasa por `pedir` para que el token de AgroControl nunca salga a otro servidor.

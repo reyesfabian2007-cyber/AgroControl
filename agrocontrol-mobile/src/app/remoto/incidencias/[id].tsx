@@ -1,61 +1,60 @@
-import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import type { ImagePickerAsset } from "expo-image-picker";
 import { useCallback, useState } from "react";
 import { Image, Linking, Text } from "react-native";
 import { Aviso, Boton, EstadoConsulta, NoDisponible, Pantalla, estilos } from "../../../components/ui";
 import { useConsulta } from "../../../hooks/useConsulta";
 import { useEnvio } from "../../../hooks/useEnvio";
+import { elegirFoto } from "../../../infra/camara/elegirFoto";
 import { cabeceraAuth, urlDe } from "../../../infra/http/apiClient";
 import { incidenciasApi } from "../../../infra/http/incidenciasApi";
+import { conCopia, fotosEnCola, subirFoto } from "../../../offline/colaCampo";
+import { textoCopia } from "../../../offline/reglasCampo";
 import { leerId } from "../../../utils/rutas";
 
-const MAXIMO_BYTES = 5 * 1024 * 1024; // mismo límite que el backend
 const FOTO = { width: "100%", height: 220, borderRadius: 10 } as const;
 
 export default function FotosIncidencia() {
   const router = useRouter();
-  const id = leerId(useLocalSearchParams<{ id: string }>().id);
-  const consultar = useCallback(async () => (id === null ? [] : incidenciasApi.fotos(id)), [id]);
-  const { datos: fotos, cargando, error, recargar } = useConsulta(consultar);
-  const [imagen, setImagen] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  const [mensaje, setMensaje] = useState<string | null>(null);
+  const params = useLocalSearchParams<{ id: string; aviso?: string }>();
+  const id = leerId(params.id);
+  const consultar = useCallback(async () => {
+    if (id === null) return { fotos: { datos: [], copiaDel: null }, enCola: 0 };
+    const [fotos, enCola] = await Promise.all([conCopia(`fotos-${id}`, () => incidenciasApi.fotos(id)), fotosEnCola(id)]);
+    return { fotos, enCola };
+  }, [id]);
+  const { datos, cargando, error, recargar } = useConsulta(consultar);
+  const [imagen, setImagen] = useState<ImagePickerAsset | null>(null);
+  const [mensaje, setMensaje] = useState<string | null>(params.aviso ?? null);
   const [bloqueada, setBloqueada] = useState(false); // Android ya no vuelve a preguntar
   const envio = useEnvio();
+  const fotos = datos?.fotos.datos ?? null;
 
-  if (id === null) return <NoDisponible mensaje="Identificador no válido." alVolver={() => router.replace("/remoto/incidencias")} />;
+  if (id === null) return <NoDisponible mensaje="Identificador no válido." alVolver={() => router.dismissTo("/remoto/incidencias")} />;
 
   const elegir = (origen: "camara" | "galeria") =>
     envio.enviar(async () => {
       setMensaje(null);
-      if (origen === "camara") {
-        // Se pide recién al usarla. Si se niega, se avisa una vez y la galería sigue disponible.
-        const permiso = await ImagePicker.requestCameraPermissionsAsync();
-        setBloqueada(!permiso.granted && !permiso.canAskAgain);
-        if (!permiso.granted) {
-          setMensaje("Sin permiso de cámara. Puede elegir una foto de la galería.");
-          return;
-        }
-      }
-      // La galería usa el selector del sistema: entrega solo la foto elegida y no necesita permiso
-      const opciones: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.6 };
-      const resultado =
-        origen === "camara" ? await ImagePicker.launchCameraAsync(opciones) : await ImagePicker.launchImageLibraryAsync(opciones);
-      if (resultado.canceled) {
-        setMensaje("No se eligió ninguna foto.");
+      const r = await elegirFoto(origen);
+      if (r.tipo === "aviso") {
+        setMensaje(r.mensaje);
+        setBloqueada(r.bloqueada ?? false);
         return;
       }
-      const elegida = resultado.assets[0];
-      if ((elegida.fileSize ?? 0) > MAXIMO_BYTES) throw new Error("La foto pesa más de 5 MB.");
-      setImagen(elegida);
+      setImagen(r.asset);
       setMensaje("Vista previa: todavía no se envió.");
     });
 
   const subir = () =>
     envio.enviar(async () => {
       if (!imagen) return;
-      const foto = await incidenciasApi.subirFoto(id, imagen.uri);
+      const r = await subirFoto(id, imagen.uri);
       setImagen(null);
-      setMensaje(`El servidor guardó la foto ${foto.id} (${Math.round(foto.tamano / 1024)} KB).`);
+      setMensaje(
+        r.enviado
+          ? `El servidor guardó la foto ${r.datos.id} (${Math.round(r.datos.tamano / 1024)} KB).`
+          : "Sin señal: la foto quedó guardada en el teléfono y se subirá al volver la conexión.",
+      );
       await recargar();
     });
 
@@ -68,6 +67,8 @@ export default function FotosIncidencia() {
       {imagen && <Boton texto="Subir al servidor" ocupado={envio.enviando} alPulsar={() => void subir()} />}
       {mensaje && <Aviso texto={mensaje} />}
       {envio.error && <Aviso tipo="error" texto={envio.error} />}
+      {datos?.fotos.copiaDel && <Aviso texto={textoCopia(datos.fotos.copiaDel)} />}
+      {(datos?.enCola ?? 0) > 0 && <Aviso texto={`${datos?.enCola} foto(s) esperando señal para subir.`} />}
       <Text style={estilos.subtitulo}>Fotos guardadas ({fotos?.length ?? 0})</Text>
       <EstadoConsulta cargando={cargando && !fotos} error={error} alReintentar={recargar} />
       {fotos?.map((f) => (

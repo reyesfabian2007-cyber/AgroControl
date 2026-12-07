@@ -24,7 +24,7 @@ export default function PredioRemoto() {
   const { datos, cargando, error, recargar } = useConsulta(consultar);
   const borrado = useEnvio();
 
-  if (id === null) return <NoDisponible mensaje={`"${texto}" no es un identificador válido.`} alVolver={() => router.replace("/remoto/predios")} />;
+  if (id === null) return <NoDisponible mensaje={`"${texto}" no es un identificador válido.`} alVolver={() => router.dismissTo("/remoto/predios")} />;
 
   const eliminar = () =>
     Alert.alert("Eliminar predio", `¿Eliminar ${datos?.predio.nombre} del servidor?`, [

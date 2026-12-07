@@ -1,0 +1,35 @@
+# Una incidencia registrada sin señal queda en el teléfono y se envía sola al volver la red.
+# Necesita un emulador o teléfono Android donde Maestro pueda activar el modo avión.
+appId: bo.edu.upsa.agrocontrol
+---
+- runFlow: entrar.yaml
+# Abrir antes con señal: así se guarda la copia de parcelas para elegir sin conexión
+- tapOn: "Ir a Alertas"
+- tapOn: "Nueva incidencia"
+- extendedWaitUntil:
+    visible: ".* · .*"
+    timeout: 10000
+- back
+- setAirplaneMode: enabled
+- tapOn: "Nueva incidencia"
+- assertVisible: "Sin conexión: se muestra la copia guardada.*"
+- tapOn: "¿Qué pasó?"
+- inputText: "Oruga en el borde norte (prueba Maestro)"
+- hideKeyboard
+- scrollUntilVisible:
+    element: ".* · .*"
+- tapOn:
+    text: ".* · .*"
+    index: 0
+- scrollUntilVisible:
+    element: "Registrar incidencia"
+- tapOn: "Registrar incidencia"
+- assertVisible: "PENDIENTE DE ENVÍO.*"
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "Conexión recuperada.*"
+    timeout: 30000
+# Deslizar hacia abajo recarga la lista: la incidencia ya tiene id del servidor
+- swipe:
+    direction: DOWN
+- assertNotVisible: "PENDIENTE DE ENVÍO.*"

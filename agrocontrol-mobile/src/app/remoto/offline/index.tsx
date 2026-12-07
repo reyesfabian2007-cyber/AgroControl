@@ -7,6 +7,7 @@ import { useConsulta } from "../../../hooks/useConsulta";
 import { textoDeResultado, useConexion } from "../../../hooks/useConexion";
 import { useEnvio } from "../../../hooks/useEnvio";
 import { descargarPredios, descartarPendiente, listarCache, marcarBaja, sincronizar, type Operacion } from "../../../offline/cache";
+import { descartarDeColaCampo, listarColaCampo, type ElementoCola } from "../../../offline/colaCampo";
 import { useAuth } from "../../../state/AuthContext";
 
 // Qué indica cada estado: el usuario siempre sabe si un dato ya lo confirmó el servidor o vive solo en el teléfono.
@@ -16,14 +17,21 @@ const ETIQUETA: Record<Operacion, string> = {
   baja: "BAJA PENDIENTE: se eliminará del servidor al sincronizar",
 };
 
+const consultar = async () => {
+  const [predios, campo] = await Promise.all([listarCache(), listarColaCampo()]);
+  return { predios, campo };
+};
+
 export default function SinConexion() {
   const router = useRouter();
   const { esAdmin } = useAuth();
   const conectado = useConexion();
-  const { datos, cargando, error, recargar } = useConsulta(listarCache);
+  const { datos: todo, cargando, error, recargar } = useConsulta(consultar);
+  const datos = todo?.predios ?? null;
+  const campo = todo?.campo ?? [];
   const { enviando, error: fallo, enviar } = useEnvio();
   const [mensaje, setMensaje] = useState<string | null>(null);
-  const pendientes = datos?.filter((p) => p.pendiente).length ?? 0;
+  const pendientes = (datos?.filter((p) => p.pendiente).length ?? 0) + campo.length;
 
   const ejecutar = (accion: () => Promise<string>) =>
     enviar(async () => {
@@ -60,6 +68,20 @@ export default function SinConexion() {
       },
     ]);
 
+  const descartarCampo = (e: ElementoCola) =>
+    Alert.alert("Descartar", `Se pierde lo guardado sin conexión: ${e.titulo}.`, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Descartar",
+        style: "destructive",
+        onPress: () =>
+          void ejecutar(async () => {
+            await descartarDeColaCampo(e.tipo, e.localId);
+            return "Descartado.";
+          }),
+      },
+    ]);
+
   return (
     <FlatList
       data={datos ?? []}
@@ -75,7 +97,7 @@ export default function SinConexion() {
                 : "Con conexión: los cambios pendientes se envían solos al recuperar la señal, o con Sincronizar."
             }
           />
-          <Text style={estilos.texto}>Copia de los predios guardada en SQLite. Pendientes de confirmar: {pendientes}.</Text>
+          <Text style={estilos.texto}>Copia de los predios y trabajo de campo guardados en SQLite. Pendientes de confirmar: {pendientes}.</Text>
           <Boton texto="Descargar del servidor" apagado={conectado === false} ocupado={enviando} alPulsar={() => void ejecutar(async () => `${await descargarPredios()} predios descargados.`)} />
           <Boton
             tipo="borde"
@@ -90,6 +112,16 @@ export default function SinConexion() {
           {fallo && <Aviso tipo="error" texto={fallo} />}
           {mensaje && <Aviso texto={mensaje} />}
           <EstadoConsulta cargando={cargando && !datos} error={error} alReintentar={recargar} />
+          {campo.length > 0 && <Text style={estilos.subtitulo}>Trabajo de campo en cola ({campo.length})</Text>}
+          {campo.map((e) => (
+            <View key={`${e.tipo}-${e.localId}`} style={estilos.tarjeta}>
+              <Text style={estilos.renglonTitulo}>{e.titulo}</Text>
+              <Aviso texto="PENDIENTE: se envía solo al volver la señal" />
+              {e.intentos > 0 && <Aviso tipo="error" texto={`Intentos fallidos: ${e.intentos}. Último error: ${e.ultimoError ?? "desconocido"}`} />}
+              <Boton tipo="peligro" texto="Descartar" alPulsar={() => descartarCampo(e)} />
+            </View>
+          ))}
+          {datos && datos.length > 0 && <Text style={estilos.subtitulo}>Predios</Text>}
         </View>
       }
       ListEmptyComponent={datos ? <EmptyState mensaje="La copia está vacía. Con conexión, pulse Descargar." /> : undefined}

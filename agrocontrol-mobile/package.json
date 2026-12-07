@@ -26,9 +26,12 @@
     "react-native-webview": "14.0.1"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16",
     "react-dom": "19.3.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
@@ -40,7 +43,18 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "vitest run",
-    "tipos": "tsc --noEmit"
+    "tipos": "tsc --noEmit",
+    "test:componentes": "jest",
+    "test:e2e": "maestro test .maestro"
   },
-  "private": true
+  "private": true,
+  "jest": {
+    "preset": "jest-expo",
+    "testMatch": [
+      "<rootDir>/tests/componentes/**/*.test.tsx"
+    ],
+    "moduleNameMapper": {
+      "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js"
+    }
+  }
 }

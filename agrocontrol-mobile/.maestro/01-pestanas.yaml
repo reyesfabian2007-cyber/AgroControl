@@ -1,0 +1,16 @@
+# La app abre en el login (sin zona de práctica) y las pestañas conservan su estado al cambiar.
+appId: bo.edu.upsa.agrocontrol
+---
+- runFlow: entrar.yaml
+- tapOn: "Ir a Labores"
+- assertVisible: "Pendientes"
+- tapOn: "Hechas"
+- tapOn: "Ir a Predios"
+- assertVisible: "Predios"
+- tapOn: "Ir a Labores"
+# Con Tabs la pantalla no se recrea: el filtro "Hechas" sigue elegido
+- assertVisible:
+    text: "Hechas"
+    checked: true
+- tapOn: "Ir a Inicio"
+- assertVisible: "Hola, .*"

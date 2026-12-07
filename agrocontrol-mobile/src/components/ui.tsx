@@ -1,15 +1,19 @@
 import { ChevronRight, CircleAlert, Eye, EyeOff, Info, Plus, type LucideIcon } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
+import { HeaderHeightContext } from "expo-router/react-navigation";
+import { useContext, useState, type ReactNode } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FUENTE, PALETTE } from "../theme/palette";
 import { Paisaje } from "./Paisaje";
 
 // Pantalla con scroll que se achica cuando aparece el teclado: así no tapa el botón Guardar.
+// El desplazamiento usa el alto REAL del encabezado (cambia con la barra de estado, el tamaño de letra o una
+// pantalla sin encabezado), en vez de un número fijo. Sin navegador alrededor vale 0.
 export function Pantalla({ children }: { children: ReactNode }) {
   const margen = useSafeAreaInsets();
+  const altoEncabezado = useContext(HeaderHeightContext) ?? 0;
   return (
-    <KeyboardAvoidingView style={estilos.flex} behavior="padding" keyboardVerticalOffset={margen.top + 56}>
+    <KeyboardAvoidingView style={estilos.flex} behavior="padding" keyboardVerticalOffset={altoEncabezado}>
       <ScrollView contentContainerStyle={[estilos.contenido, { paddingBottom: margen.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
@@ -209,12 +213,16 @@ export function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
+// En tablet o con el teléfono muy ancho, el contenido no se estira de borde a borde: queda centrado y legible.
+export const ANCHO_MAXIMO = 640;
+const CENTRADO = { width: "100%", maxWidth: ANCHO_MAXIMO, alignSelf: "center" } as const;
+
 const SOMBRA = { shadowColor: "#173B2A", shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 } as const;
 
 export const estilos = StyleSheet.create({
   flex: { flex: 1 },
-  contenido: { padding: 18, gap: 14 },
-  lista: { padding: 18, paddingBottom: 104, gap: 12 },
+  contenido: { padding: 18, gap: 14, ...CENTRADO },
+  lista: { padding: 18, paddingBottom: 104, gap: 12, ...CENTRADO },
   cabeceraLista: { gap: 10, marginBottom: 4 },
   bloque: { gap: 10 },
   formulario: { gap: 14 },
